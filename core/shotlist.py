@@ -114,9 +114,10 @@ def chain_frame(c, mid, shot):
     # chain_soften: halve and restore the resolution, which gets past Seedance's "may contain real person"
     # refusal when shifting the frame (window) doesn't; the shot re-sharpens within ~0.3 s. Not in the cache key.
     soft = shot.get("chain_soften")
-    jpg = src.with_name(f"{src.stem}_at{t:.3f}{'_soft' if soft else ''}.jpg")
+    k = 2 if soft is True else soft  # true = 2, or a number: the downscale factor (3, 4 for stubborn frames)
+    jpg = src.with_name(f"{src.stem}_at{t:.3f}{('_soft' + ('' if k == 2 else str(k))) if soft else ''}.jpg")
     if not jpg.exists():
-        vf = ["-vf", "scale=iw/2:-2,scale=iw*2:-2"] if soft else []
+        vf = ["-vf", f"scale=iw/{k}:-2,scale=iw*{k}:-2"] if soft else []
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0.0, t - 1 / 30):.4f}", "-i", str(src),
                         "-frames:v", "1", *vf, "-q:v", "2", str(jpg)], check=True)
     return jpg
