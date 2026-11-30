@@ -65,6 +65,14 @@ def stutter_slices(path, dur, beat_offsets, lead=2 / OUT_FPS, fps=OUT_FPS):
     return out
 
 
+def safe_grade(grade):
+    """Force yuv420p after every grade filter. With ffmpeg 8.1 the chain eq,colorbalance,noise left the last
+    8 columns of a 1080-wide frame unprocessed (a purple stripe down the right edge, The Ticket Fading)."""
+    if not grade or grade == "null":
+        return "null"
+    return ",".join(f"{f},format=yuv420p" for f in grade.split(","))
+
+
 def assemble(c, mid, take=None):
     sl, ex = c.sl, c.sl["excerpt"]
     tail = ex.get("tail_bars", 0)
@@ -88,7 +96,7 @@ def assemble(c, mid, take=None):
         bo = [b - a for b in c.beats if a - 1e-3 <= b < a + dur]
         inputs += ["-i", str(f)]
         post = (f"scale={OUT_W}:{OUT_H}:force_original_aspect_ratio=increase,crop={OUT_W}:{OUT_H},"
-                f"fps={OUT_FPS},setsar=1,{sl.get('grade', 'null')}" + (",hflip" if s.get("hflip") else "")
+                f"fps={OUT_FPS},setsar=1,{safe_grade(sl.get('grade', 'null'))}" + (",hflip" if s.get("hflip") else "")
                 + (f",fade=t=in:st=0:d={s['flash']}:color=white" if s.get("flash") else ""))
         if s.get("stutter"):
             sls = stutter_slices(f, dur, bo)
