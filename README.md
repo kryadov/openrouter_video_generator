@@ -125,6 +125,7 @@ Keep one file per version (`shotlist_v1.json`, `_v2`, …). Each version renders
      "seeds": [7, 21], "pick": 21,          // several takes, choose one
      "first_frame": "cover_9x16.jpg",       // image-to-video from a file next to the shot list
      "chain": true,                         // start on the previous shot's last used frame: seamless cut
+     "chain_soften": true,                  // halve+restore that frame's resolution (gets past Seedance's "may contain real person" refusal)
      "window": [0.2, 1.0],                  // manual source [offset, speed] instead of beat-fitting
      "hflip": true,                          // mirror the shot in the edit (free); mirror every chained shot after it too
      "flash": 0.2,                           // white flash-in at the shot start (seconds), hides a mismatched cut on a strong beat

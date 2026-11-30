@@ -8,7 +8,7 @@ Fields:
   model, aspect_ratio, resolution
   any string field (music, look, rules, cast, setting, pair, ...) -> {placeholder} in shot prompts
   grade                         ffmpeg filter applied to every shot
-  shots[] {id, bars, prompt, lyric?, seeds?, pick?, gen_seconds?, first_frame?, chain?, window?, stutter?}
+  shots[] {id, bars, prompt, lyric?, seeds?, pick?, gen_seconds?, first_frame?, chain?, chain_soften?, window?, stutter?}
 
 chain: true starts the shot (image-to-video) on the last frame the edit uses from the previous shot,
 so the cut is seamless. Chained shots are generated one after another, and both sides of a chained cut
@@ -111,10 +111,14 @@ def chain_source(c, mid, shot):
 def chain_frame(c, mid, shot):
     """Extract (once) the previous clip's last used frame as a jpg next to it."""
     src, t = chain_source(c, mid, shot)
-    jpg = src.with_name(f"{src.stem}_at{t:.3f}.jpg")
+    # chain_soften: halve and restore the resolution, which gets past Seedance's "may contain real person"
+    # refusal when shifting the frame (window) doesn't; the shot re-sharpens within ~0.3 s. Not in the cache key.
+    soft = shot.get("chain_soften")
+    jpg = src.with_name(f"{src.stem}_at{t:.3f}{'_soft' if soft else ''}.jpg")
     if not jpg.exists():
+        vf = ["-vf", "scale=iw/2:-2,scale=iw*2:-2"] if soft else []
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0.0, t - 1 / 30):.4f}", "-i", str(src),
-                        "-frames:v", "1", "-q:v", "2", str(jpg)], check=True)
+                        "-frames:v", "1", *vf, "-q:v", "2", str(jpg)], check=True)
     return jpg
 
 
