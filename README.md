@@ -126,6 +126,8 @@ Keep one file per version (`shotlist_v1.json`, `_v2`, …). Each version renders
      "first_frame": "cover_9x16.jpg",       // image-to-video from a file next to the shot list
      "chain": true,                         // start on the previous shot's last used frame: seamless cut
      "chain_soften": true,                  // true or a factor (2-4): soften that frame (gets past Seedance's "may contain real person" refusal)
+     "last_frame": "frames/end.jpg",        // also condition the END on an image (Seedance first+last frame)
+     "chain_lock": "s1_s8_abc.mp4@4.320",   // keep this chained shot's cache key after the previous shot was re-shot onto the same end frame
      "window": [0.2, 1.0],                  // manual source [offset, speed] instead of beat-fitting
      "hflip": true,                          // mirror the shot in the edit (free); mirror every chained shot after it too
      "flash": 0.2,                           // white flash-in at the shot start (seconds), hides a mismatched cut on a strong beat

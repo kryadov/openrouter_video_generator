@@ -8,7 +8,7 @@ Fields:
   model, aspect_ratio, resolution
   any string field (music, look, rules, cast, setting, pair, ...) -> {placeholder} in shot prompts
   grade                         ffmpeg filter applied to every shot
-  shots[] {id, bars, prompt, lyric?, seeds?, pick?, gen_seconds?, first_frame?, chain?, chain_soften?, window?, stutter?}
+  shots[] {id, bars, prompt, lyric?, seeds?, pick?, gen_seconds?, first_frame?, last_frame?, chain?, chain_soften?, chain_lock?, window?, stutter?}
 
 chain: true starts the shot (image-to-video) on the last frame the edit uses from the previous shot,
 so the cut is seamless. Chained shots are generated one after another, and both sides of a chained cut
@@ -129,6 +129,11 @@ def shot_path(c, mid, shot, seed, sec):
     ch = chain_source(c, mid, shot)
     if ch:
         tag = f"|chain:{ch[0].name}@{ch[1]:.3f}"
+    if shot.get("chain_lock"):  # "<clip>@<t>": keep the key after the previous shot was re-shot onto the same end frame
+        tag = f"|chain:{shot['chain_lock']}"
+    lf = shot.get("last_frame")
+    if lf:
+        tag += f"|lf:{(c.base / lf).stat().st_size}"
     key = videogen.job_key(mid, prompt_of(c.sl, shot) + tag, sec, c.sl["aspect_ratio"], c.sl["resolution"], seed)
     return c.base / "shots" / slug(mid) / f"{shot['id']}_s{seed}_{key}.mp4"
 
@@ -169,9 +174,12 @@ def generate(c, mid, budget=None, dry=False, upto=None):
             continue
         extra = None
         ff = chain_frame(c, mid, s) if ch else first_frame(c, s)
-        if ff:
-            uri = "data:image/jpeg;base64," + base64.b64encode(ff.read_bytes()).decode()
-            extra = {"frame_images": [{"type": "image_url", "image_url": {"url": uri}, "frame_type": "first_frame"}]}
+        frames = [(ff, "first_frame")] if ff else []
+        if s.get("last_frame"):  # end on a given image (e.g. the frame a paid chained shot starts from)
+            frames.append((c.base / s["last_frame"], "last_frame"))
+        if frames:
+            extra = {"frame_images": [{"type": "image_url", "frame_type": kind, "image_url": {
+                "url": "data:image/jpeg;base64," + base64.b64encode(f.read_bytes()).decode()}} for f, kind in frames]}
         jobs.append(videogen.submit(mid, prompt_of(c.sl, s), out, sec, c.sl["aspect_ratio"], c.sl["resolution"],
                                     seed, budget, extra))
     print(f"{mid}: new shots est ${total:.2f}; ledger ${videogen.spent():.2f}")
