@@ -123,6 +123,7 @@ Keep one file per version (`shotlist_v1.json`, `_v2`, …). Each version renders
   "shots": [
     {"id": "s1", "bars": [0, 2], "prompt": "{music}. Vertical 9:16 frame. ... {look}. {rules}",
      "seeds": [7, 21], "pick": 21,          // several takes, choose one
+     "bars": [2, 5.75],                     // (instead) a fraction cuts on a beat: 0.25 bar = 1 beat
      "first_frame": "cover_9x16.jpg",       // image-to-video from a file next to the shot list
      "chain": true,                         // start on the previous shot's last used frame: seamless cut
      "chain_soften": true,                  // true or a factor (2-4): soften that frame (gets past Seedance's "may contain real person" refusal)

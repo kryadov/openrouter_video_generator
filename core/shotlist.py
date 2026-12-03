@@ -22,6 +22,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
 from core import analyze, videogen
 from core.config import ROOT
 
@@ -66,8 +68,15 @@ def prompt_of(sl, shot):
     return shot["prompt"].format_map(ctx)
 
 
+def bar_time(c, x):
+    """Seconds of bar index x from the excerpt's first bar; a fraction lands on the beat grid (0.25 = one beat)."""
+    if float(x).is_integer():
+        return c.bars[c.b0 + int(x)] / 60
+    return float(np.interp(4 * (c.b0 + x), np.arange(len(c.beats)), c.beats))
+
+
 def shot_span(c, shot):
-    a, z = c.bars[c.b0 + shot["bars"][0]] / 60, c.bars[c.b0 + shot["bars"][1]] / 60
+    a, z = bar_time(c, shot["bars"][0]), bar_time(c, shot["bars"][1])
     return a, z - a
 
 
