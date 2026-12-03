@@ -121,15 +121,23 @@ def assemble(c, mid, take=None):
                 off, sp = 0.0, 1.0
             else:
                 off, sp, _ = fit_window(f, dur, bo, beat_len)
-            if s.get("ramp"):  # [a, k]: source [off, off+a] plays at speed k, the rest is re-timed to fit,
-                a, k = s["ramp"]  # so the first and last source frames (chained cuts) stay where they were
+            if s.get("ramp"):  # [a, k] or [[a1, k1], [a2, k2], ...]: consecutive source pieces of a_i seconds play
+                r = s["ramp"]  # at speed k_i, the rest is re-timed to fit, so the first and last source frames
+                segs = [list(x) for x in r] if isinstance(r[0], (list, tuple)) else [list(r)]  # (chained cuts) stay put
                 src = dur_out * sp
-                k2 = round((src - a) / (dur_out - a / k), 4)
-                plan.append((s["id"], round(off, 2), f"ramp {k}->{k2}"))
-                filt.append(f"[{i}:v]split=2[r{i}a][r{i}b];"
-                            f"[r{i}a]trim=start={off:.4f}:duration={a:.4f},setpts=(PTS-STARTPTS)/{k}[q{i}a];"
-                            f"[r{i}b]trim=start={off + a:.4f}:duration={src - a:.4f},setpts=(PTS-STARTPTS)/{k2}[q{i}b];"
-                            f"[q{i}a][q{i}b]concat=n=2:v=1:a=0,{post}[v{i}]")
+                a_sum, o_sum = sum(a for a, _ in segs), sum(a / k for a, k in segs)
+                if a_sum >= src or o_sum >= dur_out:
+                    raise SystemExit(f"shot {s['id']}: ramp pieces leave no source or time for the rest")
+                segs.append([src - a_sum, round((src - a_sum) / (dur_out - o_sum), 4)])
+                plan.append((s["id"], round(off, 2), "ramp " + "->".join(str(k) for _, k in segs)))
+                m = len(segs)
+                parts = [f"[{i}:v]split={m}" + "".join(f"[r{i}_{j}]" for j in range(m))]
+                st = off
+                for j, (a, k) in enumerate(segs):
+                    parts.append(f"[r{i}_{j}]trim=start={st:.4f}:duration={a:.4f},setpts=(PTS-STARTPTS)/{k}[q{i}_{j}]")
+                    st += a
+                parts.append("".join(f"[q{i}_{j}]" for j in range(m)) + f"concat=n={m}:v=1:a=0,{post}[v{i}]")
+                filt.append(";".join(parts))
             else:
                 plan.append((s["id"], round(off, 2), sp))
                 filt.append(f"[{i}:v]trim=start={off:.4f}:duration={dur_out * sp:.4f},"
